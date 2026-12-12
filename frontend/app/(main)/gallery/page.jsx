@@ -15,8 +15,6 @@ import slideThree from "../../assets/slide3.png";
 
 const NAVY = "#013486";
 
-// To add a photo: import it above, then add one line here.
-// "caption" is optional. It only shows when the photo is opened.
 const PHOTOS = [
   { src: team, caption: "Diete-Koki Memorial Hospital, Opolo, Bayelsa State" },
   {
@@ -84,32 +82,33 @@ export default function GalleryPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-12 sm:px-6 md:grid-cols-3 lg:grid-cols-4 lg:px-8">
-        {PHOTOS.map((p, i) => (
-          <button
-            key={p.src.src}
-            type="button"
-            onClick={() => setOpen(i)}
-            className="group relative aspect-4/3 cursor-zoom-in overflow-hidden rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-[#013486]"
-            style={{ backgroundColor: NAVY }}
-          >
-            <Image
-              src={p.src}
-              alt={label(i)}
-              fill
-              sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-              className="object-cover transition duration-300 group-hover:scale-105"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 flex items-center justify-center bg-[#013486]/55 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
+          {PHOTOS.map((p, i) => (
+            <button
+              key={p.src.src}
+              type="button"
+              onClick={() => setOpen(i)}
+              className="group relative mb-4 block w-full cursor-zoom-in break-inside-avoid overflow-hidden rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-[#013486]"
+              style={{ backgroundColor: NAVY }}
             >
-              <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#013486] shadow-lg">
-                ⤢ View full
+              <Image
+                src={p.src}
+                alt={label(i)}
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                className="h-auto w-full transition duration-300 group-hover:scale-105"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 flex items-center justify-center bg-[#013486]/55 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+              >
+                <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#013486] shadow-lg">
+                  ⤢ View full
+                </span>
               </span>
-            </span>
-          </button>
-        ))}
+            </button>
+          ))}
+        </div>
       </section>
 
       {isOpen && (
