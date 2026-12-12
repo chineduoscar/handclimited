@@ -1,20 +1,78 @@
+"use client";
+
 import Link from "next/link";
-
-const STATS = [
-  { label: "Contact messages", href: "/hcadmin/contactmessages" },
-  { label: "Unread messages", href: "/hcadmin/contactmessages" },
-  { label: "Team accounts", href: "/hcadmin/usermanagement" },
-];
-
-const LINKS = [
-  { label: "Read messages", href: "/hcadmin/contactmessages" },
-  { label: "Add or manage users", href: "/hcadmin/usermanagement" },
-  { label: "Staff attendance (coming soon)", href: "/hcadmin/staffattendance" },
-];
+import { useEffect, useState } from "react";
+import { useAdminUser } from "../../../../lib/admin-auth-context";
+import { apiRequest } from "../../../../lib/api";
 
 const card = "rounded-lg border border-slate-200 bg-white";
 
+function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleDateString("en", { dateStyle: "medium" });
+}
+
 export default function AdminDashboard() {
+  const admin = useAdminUser();
+  const [analytics, setAnalytics] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([apiRequest("/analytics"), apiRequest("/contacts")])
+      .then(([analyticsResult, messagesResult]) => {
+        if (!active) return;
+        setAnalytics(analyticsResult.data);
+        setMessages(messagesResult.data.slice(0, 5));
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.message || "Unable to load dashboard data.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const stats = [
+    {
+      label: "Contact messages",
+      value: analytics?.contactMessages,
+      href: "/hcadmin/contactmessages",
+    },
+    {
+      label: "Unread messages",
+      value: analytics?.unreadMessages,
+      href: "/hcadmin/contactmessages",
+    },
+    ...(admin?.role === "superadmin"
+      ? [
+          {
+            label: "Team accounts",
+            value: analytics?.teamAccounts,
+            href: "/hcadmin/usermanagement",
+          },
+        ]
+      : []),
+  ];
+
+  const shortcuts = [
+    { label: "Read messages", href: "/hcadmin/contactmessages" },
+    ...(admin?.role === "superadmin"
+      ? [{ label: "Manage users", href: "/hcadmin/usermanagement" }]
+      : []),
+    {
+      label: "Staff attendance (coming soon)",
+      href: "/hcadmin/staffattendance",
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
@@ -24,15 +82,23 @@ export default function AdminDashboard() {
         </p>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {STATS.map((s) => (
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {stats.map((stat) => (
           <Link
-            key={s.label}
-            href={s.href}
+            key={stat.label}
+            href={stat.href}
             className={`${card} p-5 hover:border-[#013486]`}
           >
-            <p className="text-sm text-slate-500">{s.label}</p>
-            <p className="mt-2 text-3xl font-bold text-slate-900">—</p>
+            <p className="text-sm text-slate-500">{stat.label}</p>
+            <p className="mt-2 text-3xl font-bold text-slate-900">
+              {stat.value ?? "—"}
+            </p>
           </Link>
         ))}
       </section>
@@ -42,9 +108,34 @@ export default function AdminDashboard() {
           <h2 className="border-b border-slate-200 px-5 py-4 font-semibold text-slate-800">
             Recent messages
           </h2>
-          <p className="px-5 py-12 text-center text-sm text-slate-500">
-            Messages are not connected yet.
-          </p>
+          {messages.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {messages.map((message) => (
+                <li key={message.id}>
+                  <Link
+                    href="/hcadmin/contactmessages"
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-slate-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-slate-800">
+                        {message.full_name}
+                      </span>
+                      <span className="block truncate text-sm text-slate-500">
+                        {message.subject}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-slate-400">
+                      {formatDate(message.created_at)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-12 text-center text-sm text-slate-500">
+              {error ? "Dashboard data could not be loaded." : "No messages yet."}
+            </p>
+          )}
         </div>
 
         <div className={`${card} self-start`}>
@@ -52,13 +143,13 @@ export default function AdminDashboard() {
             Shortcuts
           </h2>
           <ul className="divide-y divide-slate-100">
-            {LINKS.map((l) => (
-              <li key={l.href}>
+            {shortcuts.map((shortcut) => (
+              <li key={shortcut.href}>
                 <Link
-                  href={l.href}
+                  href={shortcut.href}
                   className="block px-5 py-3.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-[#013486]"
                 >
-                  {l.label}
+                  {shortcut.label}
                 </Link>
               </li>
             ))}

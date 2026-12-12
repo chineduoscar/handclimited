@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { apiRequest, saveAuthToken } from "../../../../lib/api";
 
 const NAVY = "#013486";
 const CYAN = "#00a9d8";
@@ -65,43 +67,77 @@ function EyeIcon({ visible }) {
 }
 
 export default function AuthPage({ mode }) {
+  const router = useRouter();
   const isRegister = mode === "register";
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
 
-    if (
-      isRegister &&
-      form.get("password") !== form.get("confirmPassword")
-    ) {
+    if (isRegister && form.get("password") !== form.get("confirmPassword")) {
       setNotice("Your passwords do not match. Please check and try again.");
       return;
     }
 
-    setNotice(
-      isRegister
-        ? "Registration is not connected yet. Your details have not been sent."
-        : "Sign-in is not connected yet. Your details have not been sent.",
-    );
+    setIsSubmitting(true);
+    setNotice("");
+
+    try {
+      if (isRegister) {
+        const result = await apiRequest("/auth/register", {
+          method: "POST",
+          body: {
+            fullName: form.get("name"),
+            email: form.get("email"),
+            password: form.get("password"),
+          },
+        });
+        saveAuthToken(result.token);
+        router.push("/hcadmin/pending-approval");
+        return;
+      }
+
+      const result = await apiRequest("/auth/login", {
+        method: "POST",
+        body: {
+          email: form.get("email"),
+          password: form.get("password"),
+        },
+      });
+      saveAuthToken(result.token);
+      router.push(
+        result.user.role === "user" ? "/hcadmin/pending-approval" : "/hcadmin",
+      );
+    } catch (requestError) {
+      setNotice(requestError.message || "Unable to complete your request.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleRecovery() {
-    setNotice("Password recovery will be available when authentication is connected.");
+    setNotice(
+      "Password recovery is not available yet. Please contact an administrator.",
+    );
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f2f5fa] px-4 py-8 sm:px-6 sm:py-12">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-32 -top-40 h-96 w-96 rounded-full bg-[#013486]/[0.04] blur-3xl" />
-        <div className="absolute -bottom-48 -right-32 h-[32rem] w-[32rem] rounded-full bg-[#00a9d8]/[0.07] blur-3xl" />
+      <div
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div className="absolute -left-32 -top-40 h-96 w-96 rounded-full bg-[#013486]/4 blur-3xl" />
+        <div className="absolute -bottom-48 -right-32 h-128 w-lg rounded-full bg-[#00a9d8]/[0.07] blur-3xl" />
       </div>
 
-      <section className="relative grid w-full max-w-[1000px] overflow-hidden rounded-3xl border border-white bg-white shadow-[0_30px_90px_-40px_rgba(15,35,75,0.4)] lg:min-h-[650px] lg:grid-cols-[0.86fr_1.14fr]">
+      <section className="relative grid w-full max-w-250 overflow-hidden rounded-3xl border border-white bg-white shadow-[0_30px_90px_-40px_rgba(15,35,75,0.4)] lg:min-h-162.5 lg:grid-cols-[0.86fr_1.14fr]">
         <aside
-          className="relative flex min-h-[190px] flex-col justify-between overflow-hidden px-6 py-6 text-white sm:px-9 sm:py-8 lg:min-h-full lg:px-11 lg:py-10"
+          className="relative flex min-h-47.5 flex-col justify-between overflow-hidden px-6 py-6 text-white sm:px-9 sm:py-8 lg:min-h-full lg:px-11 lg:py-10"
           style={{
             background:
               "linear-gradient(145deg, #012560 0%, #013486 65%, #07529b 100%)",
@@ -140,7 +176,7 @@ export default function AuthPage({ mode }) {
         </aside>
 
         <div className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-10 lg:px-14">
-          <div className="w-full max-w-[410px]">
+          <div className="w-full max-w-102.5">
             <div className="mb-7">
               <p
                 className="text-xs font-bold uppercase tracking-[0.2em]"
@@ -250,19 +286,28 @@ export default function AuthPage({ mode }) {
 
               {notice && (
                 <p
-                  className="rounded-lg border border-[#013486]/10 bg-[#013486]/[0.04] px-3.5 py-3 text-xs leading-5 text-slate-700"
-                  role="status"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-xs leading-5 text-red-800"
+                  role="alert"
                 >
                   {notice}
                 </p>
               )}
 
               <button
-                className="flex h-12 w-full items-center justify-center rounded-lg px-4 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#013486] focus-visible:ring-offset-2"
+                className={`flex h-12 w-full items-center justify-center rounded-lg px-4 text-sm font-bold text-white shadow-sm transition ${
+                  isSubmitting
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-pointer hover:-translate-y-0.5 hover:brightness-110"
+                }`}
                 style={{ backgroundColor: NAVY }}
                 type="submit"
+                disabled={isSubmitting}
               >
-                {isRegister ? "Create account" : "Sign in"}
+                {isSubmitting
+                  ? "Please wait..."
+                  : isRegister
+                    ? "Create account"
+                    : "Sign in"}
               </button>
             </form>
 
@@ -270,7 +315,9 @@ export default function AuthPage({ mode }) {
               {isRegister ? "Already have an account?" : "New to the portal?"}{" "}
               <Link
                 className="font-bold hover:underline focus:outline-none focus-visible:underline"
-                href={isRegister ? "/hcadmin/auth/login" : "/hcadmin/auth/register"}
+                href={
+                  isRegister ? "/hcadmin/auth/login" : "/hcadmin/auth/register"
+                }
                 style={{ color: NAVY }}
               >
                 {isRegister ? "Sign in" : "Create an account"}

@@ -43,7 +43,7 @@ export async function register(req, res) {
 
     res.status(201).json({
       status: true,
-      message: "Registration successful",
+      message: "Registration successful. Your account is pending approval.",
       user,
       token: signToken(user),
     });
@@ -85,11 +85,27 @@ export async function login(req, res) {
     res.status(200).json({
       status: true,
       message: "Login successful",
-      user: { id: user.id, full_name: user.full_name, email: user.email },
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        role: user.role,
+      },
       token: signToken(user),
     });
   } catch (error) {
     console.error(error);
     res.status(500).json({ status: false, error: "Server error" });
   }
+}
+
+export async function getCurrentUser(req, res) {
+  res.status(200).json({
+    status: true,
+    message: "User fetched",
+    user: req.user,
+    ...(req.authToken.role !== req.user.role
+      ? { token: signToken(req.user) }
+      : {}),
+  });
 }

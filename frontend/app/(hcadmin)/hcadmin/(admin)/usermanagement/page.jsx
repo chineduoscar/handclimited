@@ -1,141 +1,194 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import ConfirmDeleteModal from "../../../components/ConfirmDeleteModal";
+import { useAdminUser } from "../../../../../lib/admin-auth-context";
+import { apiRequest } from "../../../../../lib/api";
 
-const ROLES = { admin: "Admin", superadmin: "Superadmin" };
+const ROLES = {
+  user: "User",
+  admin: "Admin",
+  superadmin: "Superadmin",
+};
 
 const field =
-  "h-10 rounded-md border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#013486]";
-const button =
-  "h-10 rounded-md bg-[#013486] px-4 text-sm font-semibold text-white hover:brightness-125";
+  "h-10 rounded-md border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#013486] disabled:bg-slate-100";
 
 export default function UserManagementPage() {
+  const currentUser = useAdminUser();
   const [members, setMembers] = useState([]);
-  const [showForm, setShowForm] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  function addMember(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name")).trim();
-    const email = String(form.get("email")).trim().toLowerCase();
+  useEffect(() => {
+    let active = true;
 
-    if (members.some((m) => m.email === email)) {
-      setError("This email has already been added.");
-      return;
-    }
+    apiRequest("/users")
+      .then(({ data }) => {
+        if (active) setMembers(data);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.message || "Unable to load users.");
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
-    setMembers([...members, { name, email, role: form.get("role") }]);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function updateRole(id, role) {
     setError("");
-    setShowForm(false);
+    setNotice("");
+    try {
+      const { data } = await apiRequest(`/users/${id}/role`, {
+        method: "PATCH",
+        body: { role },
+      });
+      setMembers((users) => users.map((user) => (user.id === id ? data : user)));
+      setNotice(`Role updated for ${data.full_name}.`);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update the role.");
+    }
   }
 
-  function updateRole(email, role) {
-    setMembers(members.map((m) => (m.email === email ? { ...m, role } : m)));
+  async function deleteUser() {
+    if (!userToDelete) return;
+    setIsDeleting(true);
+    setDeleteError("");
+    setNotice("");
+    try {
+      await apiRequest(`/users/${userToDelete.id}`, { method: "DELETE" });
+      setMembers((users) =>
+        users.filter((item) => item.id !== userToDelete.id),
+      );
+      setNotice(`${userToDelete.full_name} was deleted.`);
+      setUserToDelete(null);
+    } catch (requestError) {
+      setDeleteError(requestError.message || "Unable to delete the user.");
+    } finally {
+      setIsDeleting(false);
+    }
   }
+
+  if (currentUser?.role !== "superadmin") return null;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#013486]">Users</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            People who can use this admin portal.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={button}
-          onClick={() => {
-            setShowForm(!showForm);
-            setError("");
-          }}
-        >
-          {showForm ? "Cancel" : "Add user"}
-        </button>
+      <div>
+        <h1 className="text-2xl font-bold text-[#013486]">User management</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Review accounts, approve access, and manage user roles.
+        </p>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={addMember}
-          className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 md:flex-row"
-        >
-          <input
-            className={`${field} flex-1`}
-            name="name"
-            aria-label="Full name"
-            placeholder="Full name"
-            required
-          />
-          <input
-            className={`${field} flex-1`}
-            type="email"
-            name="email"
-            aria-label="Email address"
-            placeholder="Email address"
-            required
-          />
-          <select className={field} name="role" aria-label="Role">
-            <option value="admin">Admin</option>
-            <option value="superadmin">Superadmin</option>
-          </select>
-          <button type="submit" className={button}>
-            Save
-          </button>
-        </form>
-      )}
-
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-700">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-green-700">
+          {notice}
         </p>
       )}
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-130 text-left text-sm">
+        <table className="w-full min-w-160 text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500">
             <tr>
               <th className="px-5 py-3 font-medium">Name</th>
               <th className="px-5 py-3 font-medium">Email</th>
               <th className="px-5 py-3 font-medium">Role</th>
+              <th className="px-5 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {members.map((m) => (
-              <tr key={m.email}>
-                <td className="px-5 py-3 font-semibold text-slate-800">
-                  {m.name}
-                </td>
-                <td className="px-5 py-3 text-slate-600">{m.email}</td>
-                <td className="px-5 py-3">
-                  <select
-                    className={field}
-                    value={m.role}
-                    aria-label={`Role for ${m.name}`}
-                    onChange={(e) => updateRole(m.email, e.target.value)}
-                  >
-                    {Object.entries(ROLES).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            ))}
-            {members.length === 0 && (
+            {members.map((member) => {
+              const isCurrentUser = member.id === currentUser.id;
+              return (
+                <tr key={member.id}>
+                  <td className="px-5 py-3 font-semibold text-slate-800">
+                    {member.full_name}
+                  </td>
+                  <td className="px-5 py-3 text-slate-600">{member.email}</td>
+                  <td className="px-5 py-3">
+                    <select
+                      className={field}
+                      value={member.role}
+                      aria-label={`Role for ${member.full_name}`}
+                      disabled={isCurrentUser}
+                      onChange={(event) =>
+                        updateRole(member.id, event.target.value)
+                      }
+                    >
+                      {Object.entries(ROLES).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-5 py-3">
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={isCurrentUser}
+                      onClick={() => {
+                        setDeleteError("");
+                        setUserToDelete(member);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {!isLoading && members.length === 0 && (
               <tr>
                 <td
-                  colSpan={3}
+                  colSpan={4}
                   className="px-5 py-10 text-center text-slate-500"
                 >
                   No users yet
                 </td>
               </tr>
             )}
+            {isLoading && (
+              <tr>
+                <td
+                  colSpan={4}
+                  className="px-5 py-10 text-center text-slate-500"
+                >
+                  Loading users…
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+      <ConfirmDeleteModal
+        isOpen={Boolean(userToDelete)}
+        title="Delete user account?"
+        description={
+          userToDelete
+            ? `This will permanently delete ${userToDelete.full_name}'s account.`
+            : "This will permanently delete this user account."
+        }
+        error={deleteError}
+        isBusy={isDeleting}
+        onCancel={() => setUserToDelete(null)}
+        onConfirm={deleteUser}
+      />
     </div>
   );
 }

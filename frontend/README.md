@@ -18,6 +18,14 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Backend API
+
+Set `NEXT_PUBLIC_API_URL` to the backend API base URL, including `/api` (see
+`.env.example`). Configure the backend's `FRONTEND_URL` with the frontend's
+origin. For separate production hosts, use the deployed frontend origin and
+backend URL. The frontend stores the JWT in its own cookie and sends it to the
+backend as a Bearer token, so cross-host cookie sharing is not required.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

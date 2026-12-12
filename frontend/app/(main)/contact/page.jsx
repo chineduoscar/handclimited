@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { apiRequest } from "../../../lib/api";
 
 const NAVY = "#013486";
 const CYAN = "#00a9d8";
@@ -59,13 +60,16 @@ const inputClass =
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submissionError, setSubmissionError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const nextErrors = {};
 
-    if (!String(form.get("name") || "").trim()) {
+    if (!String(form.get("fullName") || "").trim()) {
       nextErrors.name = "Please enter your name.";
     }
     if (!String(form.get("email") || "").trim()) {
@@ -82,8 +86,30 @@ export default function ContactPage() {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length === 0) {
-      setSubmitted(true);
-      event.currentTarget.reset();
+      setSubmissionError("");
+      setIsSubmitting(true);
+      try {
+        await apiRequest("/contacts", {
+          method: "POST",
+          body: {
+            fullName: form.get("fullName"),
+            email: form.get("email"),
+            phone: form.get("phone"),
+            company: form.get("company"),
+            subject: form.get("subject"),
+            message: form.get("message"),
+          },
+        });
+        setSubmitted(true);
+        formElement.reset();
+      } catch (requestError) {
+        setSubmissionError(
+          requestError.message ||
+            "Unable to send your message. Please try again.",
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   }
 
@@ -226,9 +252,8 @@ export default function ContactPage() {
                   Thanks for your enquiry
                 </h2>
                 <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-                  This form is a frontend preview. Your enquiry has not been
-                  sent yet; delivery will be available when the backend is
-                  connected.
+                  Your enquiry has been sent. Our team will be in touch as soon
+                  as possible.
                 </p>
                 <button
                   type="button"
@@ -260,7 +285,7 @@ export default function ContactPage() {
                       <input
                         className={inputClass}
                         type="text"
-                        name="name"
+                        name="fullName"
                         placeholder="John Doe"
                         aria-invalid={Boolean(errors.name)}
                         onChange={() =>
@@ -365,6 +390,12 @@ export default function ContactPage() {
                     </label>
                   </div>
 
+                  {submissionError && (
+                    <p role="alert" className="mt-4 text-sm text-red-700">
+                      {submissionError}
+                    </p>
+                  )}
+
                   <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                     <p className="max-w-xs text-xs leading-5 text-slate-500">
                       By submitting this form, you agree to be contacted about
@@ -372,11 +403,17 @@ export default function ContactPage() {
                     </p>
                     <button
                       type="submit"
-                      className="inline-flex h-12 items-center justify-center gap-3 rounded-lg px-6 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      disabled={isSubmitting}
+                      aria-busy={isSubmitting}
+                      className={`inline-flex h-12 items-center justify-center gap-3 rounded-lg px-6 text-sm font-bold text-white shadow-sm transition ${
+                        isSubmitting
+                          ? "cursor-not-allowed opacity-60"
+                          : "cursor-pointer hover:-translate-y-0.5 hover:brightness-110"
+                      }`}
                       style={{ backgroundColor: NAVY }}
                     >
-                      Send message
-                      <ArrowIcon className="h-4 w-4" />
+                      {isSubmitting ? "Sending..." : "Send message"}
+                      {!isSubmitting && <ArrowIcon className="h-4 w-4" />}
                     </button>
                   </div>
                 </form>
